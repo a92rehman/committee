@@ -380,8 +380,8 @@ function bankStr(){
   return s.trim();
 }
 function defTpl(type){
-  if(type==="reminder")return"Assalam o Alaikum {name}!\n\nCommittee ka reminder:\nMonth: {month}\nAmount Due: Rs. {amount}\n\n{deadline} tak jama karwa dein.\n\n🏦 Payment Details:\n{bank_details}\n\nShukriya! 🙏";
-  if(type==="partial")return"Assalam o Alaikum {name}!\n\nShukriya, aapne Rs. {paid} jama karwa diye hain.\nBaqi Rs. {remaining} {deadline} tak jama karwa dein.\n\n🏦 Payment Details:\n{bank_details}\n\nShukriya! 🙏";
+  if(type==="reminder")return"Assalam o Alaikum {name}!\n\nCommittee ka reminder:\nCommittee: {committee}\nMonth: {month}\nAmount Due: Rs. {amount}\n\n{deadline} tak jama karwa dein.\n\n🏦 Payment Details:\n{bank_details}\n\nShukriya! 🙏";
+  if(type==="partial")return"Assalam o Alaikum {name}!\n\nShukriya, aapne Rs. {paid} jama karwa diye hain.\nCommittee: {committee}\nMonth: {month}\nBaqi Rs. {remaining} {deadline} tak jama karwa dein.\n\n🏦 Payment Details:\n{bank_details}\n\nShukriya! 🙏";
   return"Mubarak ho {name}! 🎉\n\nIs mahine ({month}) committee aap ki hai!\nAapka Payout: Rs. {payout}\n\nJald transfer ho jayegi. Shukriya!";
 }
 function getTpl(type){return(SET.templates&&SET.templates[type])||defTpl(type)}
@@ -389,13 +389,21 @@ function fillTpl(tpl,vars){
   return tpl.replace(/{name}/g,vars.name||"").replace(/{month}/g,vars.month||"")
     .replace(/{amount}/g,fmt(vars.amount||0)).replace(/{deadline}/g,dlDay()+" tareekh")
     .replace(/{bank_details}/g,bankStr()).replace(/{payout}/g,fmt(vars.payout||0))
-    .replace(/{paid}/g,fmt(vars.paid||0)).replace(/{remaining}/g,fmt(vars.remaining||0));
+    .replace(/{paid}/g,fmt(vars.paid||0)).replace(/{remaining}/g,fmt(vars.remaining||0))
+    .replace(/{committee}/g,vars.committee||"").replace(/{committee_number}/g,vars.committeeNumber||"")
+    .replace(/{committee_total}/g,vars.committeeTotal||"");
 }
-function remMsg(name,month,due,alreadyPaid){
+function remMsg(name,month,due,alreadyPaid,committeeIndex){
+  var committeeNumber=(parseInt(committeeIndex,10)||0)+1;
+  var committeeTotal=S.length;
+  var committee=committeeNumber+"/"+committeeTotal;
+  var vars={name:name,month:month,committee:committee,committeeNumber:committeeNumber,committeeTotal:committeeTotal};
   if(alreadyPaid>0){
-    return fillTpl(getTpl("partial"),{name:name,month:month,paid:alreadyPaid,remaining:due-alreadyPaid});
+    vars.paid=alreadyPaid;vars.remaining=due-alreadyPaid;
+    return fillTpl(getTpl("partial"),vars);
   }
-  return fillTpl(getTpl("reminder"),{name:name,month:month,amount:due});
+  vars.amount=due;
+  return fillTpl(getTpl("reminder"),vars);
 }
 function mubMsg(name,month,payoutAmt){return fillTpl(getTpl("mubarak"),{name:name,month:month,payout:payoutAmt})}
 
@@ -948,7 +956,7 @@ document.addEventListener("click",function(e){
     REM[rk].count++;REM[rk].lastDate=now();sv();
     var pinf=getPay(mi,mid);
     logAct("reminder_sent",{name:m.name,month:S[mi]?S[mi].month:"",amount:payDue(mi,mid),count:REM[rk].count});
-    waOpen(m.phone,remMsg(m.name,S[mi].month,payDue(mi,mid),pinf.totalPaid));
+    waOpen(m.phone,remMsg(m.name,S[mi].month,payDue(mi,mid),pinf.totalPaid,mi));
     toast("📱 Reminder #"+REM[rk].count);svAll();
   }
   else if(a==="remAll"){
@@ -959,7 +967,7 @@ document.addEventListener("click",function(e){
         var rk=payKey(mi,m.id);if(!REM[rk])REM[rk]={count:0,lastDate:""};
         REM[rk].count++;REM[rk].lastDate=now();
         var pinf=getPay(mi,m.id);
-        waOpen(m.phone,remMsg(m.name,S[mi].month,payDue(mi,m.id),pinf.totalPaid));
+        waOpen(m.phone,remMsg(m.name,S[mi].month,payDue(mi,m.id),pinf.totalPaid,mi));
       },d)})(m,sent*1200);sent++;
     }
     if(!sent){toast("⚠️ Kisi ka phone nahi!");return}
@@ -1466,7 +1474,7 @@ function saveDl(){SET.deadlineDay=parseInt(document.getElementById("dl-d").value
 
 function openTpl(){
   var rt=getTpl("reminder"),pt=getTpl("partial"),mt=getTpl("mubarak");
-  openM('<div class="mdl-h"><h3>📝 Message Templates</h3><div class="mdl-d">Variables: <code style="background:#f0ede4;padding:2px 6px;border-radius:5px;font-size:11px">{name}</code> <code style="background:#f0ede4;padding:2px 6px;border-radius:5px;font-size:11px">{month}</code> <code style="background:#f0ede4;padding:2px 6px;border-radius:5px;font-size:11px">{amount}</code> <code style="background:#f0ede4;padding:2px 6px;border-radius:5px;font-size:11px">{paid}</code> <code style="background:#f0ede4;padding:2px 6px;border-radius:5px;font-size:11px">{remaining}</code> <code style="background:#f0ede4;padding:2px 6px;border-radius:5px;font-size:11px">{deadline}</code> <code style="background:#f0ede4;padding:2px 6px;border-radius:5px;font-size:11px">{bank_details}</code> <code style="background:#f0ede4;padding:2px 6px;border-radius:5px;font-size:11px">{payout}</code></div></div><div class="mdl-b"><div class="fld"><label class="lbl">📱 Reminder (unpaid)</label><textarea id="tpl-rem" class="ta" style="min-height:100px">'+rt+'</textarea></div><div class="fld"><label class="lbl">📱 Reminder (partial paid)</label><textarea id="tpl-partial" class="ta" style="min-height:100px">'+pt+'</textarea></div><div class="fld"><label class="lbl">🎉 Mubarak / Payout</label><textarea id="tpl-mub" class="ta" style="min-height:90px">'+mt+'</textarea></div></div><div class="mdl-f"><button class="bs" data-act="resetTpl">↺ Reset</button><button class="bp" data-act="saveTpl">Save</button></div>');
+  openM('<div class="mdl-h"><h3>📝 Message Templates</h3><div class="mdl-d">Variables: <code style="background:#f0ede4;padding:2px 6px;border-radius:5px;font-size:11px">{name}</code> <code style="background:#f0ede4;padding:2px 6px;border-radius:5px;font-size:11px">{month}</code> <code style="background:#f0ede4;padding:2px 6px;border-radius:5px;font-size:11px">{committee}</code> <code style="background:#f0ede4;padding:2px 6px;border-radius:5px;font-size:11px">{committee_number}</code> <code style="background:#f0ede4;padding:2px 6px;border-radius:5px;font-size:11px">{committee_total}</code> <code style="background:#f0ede4;padding:2px 6px;border-radius:5px;font-size:11px">{amount}</code> <code style="background:#f0ede4;padding:2px 6px;border-radius:5px;font-size:11px">{paid}</code> <code style="background:#f0ede4;padding:2px 6px;border-radius:5px;font-size:11px">{remaining}</code> <code style="background:#f0ede4;padding:2px 6px;border-radius:5px;font-size:11px">{deadline}</code> <code style="background:#f0ede4;padding:2px 6px;border-radius:5px;font-size:11px">{bank_details}</code> <code style="background:#f0ede4;padding:2px 6px;border-radius:5px;font-size:11px">{payout}</code></div></div><div class="mdl-b"><div class="fld"><label class="lbl">📱 Reminder (unpaid)</label><textarea id="tpl-rem" class="ta" style="min-height:100px">'+rt+'</textarea></div><div class="fld"><label class="lbl">📱 Reminder (partial paid)</label><textarea id="tpl-partial" class="ta" style="min-height:100px">'+pt+'</textarea></div><div class="fld"><label class="lbl">🎉 Mubarak / Payout</label><textarea id="tpl-mub" class="ta" style="min-height:90px">'+mt+'</textarea></div></div><div class="mdl-f"><button class="bs" data-act="resetTpl">↺ Reset</button><button class="bp" data-act="saveTpl">Save</button></div>');
 }
 function saveTpl(){if(!SET.templates)SET.templates={};SET.templates.reminder=document.getElementById("tpl-rem").value;SET.templates.partial=document.getElementById("tpl-partial").value;SET.templates.mubarak=document.getElementById("tpl-mub").value;sv();closeM();toast("✅ Templates saved")}
 
