@@ -398,12 +398,20 @@ function remMsg(name,month,due,alreadyPaid,committeeIndex){
   var committeeTotal=S.length;
   var committee=committeeNumber+"/"+committeeTotal;
   var vars={name:name,month:month,committee:committee,committeeNumber:committeeNumber,committeeTotal:committeeTotal};
-  if(alreadyPaid>0){
-    vars.paid=alreadyPaid;vars.remaining=due-alreadyPaid;
-    return fillTpl(getTpl("partial"),vars);
+  if(alreadyPaid>0){vars.paid=alreadyPaid;vars.remaining=due-alreadyPaid;}else{vars.amount=due;}
+  var tpl=getTpl(alreadyPaid>0?"partial":"reminder");
+  var msg=fillTpl(tpl,vars);
+  var hasCommitteePlaceholder=tpl.indexOf("{committee}")!==-1||tpl.indexOf("{committee_number}")!==-1||tpl.indexOf("{committee_total}")!==-1;
+  var alreadyShowsCommittee=/committee\s*:?\s*\d+\s*\/\s*\d+/i.test(msg);
+  if(!hasCommitteePlaceholder&&!alreadyShowsCommittee){
+    var reminderHeading="Committee ka reminder:";
+    if(msg.indexOf(reminderHeading)!==-1){
+      msg=msg.replace(reminderHeading,reminderHeading+"\nCommittee: "+committee);
+    }else{
+      msg="Committee: "+committee+"\n"+msg;
+    }
   }
-  vars.amount=due;
-  return fillTpl(getTpl("reminder"),vars);
+  return msg;
 }
 function mubMsg(name,month,payoutAmt){return fillTpl(getTpl("mubarak"),{name:name,month:month,payout:payoutAmt})}
 
